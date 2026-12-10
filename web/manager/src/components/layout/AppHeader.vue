@@ -28,11 +28,11 @@
             <ArrowLeftIcon class="h-5 w-5" />
           </router-link>
 
-          <router-link v-if="showLogo" to="/dashboard" class="flex flex-shrink-0 items-center">
+          <router-link v-if="showLogo" to="/dashboard" class="hidden flex-shrink-0 items-center sm:flex">
             <Logo :size="32" :show-text="false" />
           </router-link>
 
-          <h1 v-if="title" class="truncate text-base font-semibold text-ink sm:text-lg">
+          <h1 v-if="title" class="truncate text-sm font-semibold text-ink sm:text-lg">
             {{ title }}
           </h1>
         </div>

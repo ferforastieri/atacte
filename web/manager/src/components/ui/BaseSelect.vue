@@ -76,7 +76,7 @@
           :aria-labelledby="label ? labelId : undefined"
           class="fixed z-[10050] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-pop outline-none"
           :style="panelStyle"
-          @mousedown.prevent
+          @mousedown="handlePanelMouseDown"
         >
           <button
             v-for="(option, index) in options"
@@ -182,7 +182,14 @@ const selectedValue = computed(() => {
 
 const hasSelection = computed(() => selectedValue.value !== null)
 
+const activeOption = computed(() =>
+  isOpen.value && activeIndex.value >= 0 ? (options.value[activeIndex.value] ?? null) : null,
+)
+
 const displayLabel = computed(() => {
+  if (activeOption.value) {
+    return activeOption.value.label
+  }
   if (selectedValue.value !== null) {
     return options.value.find(option => option.value === selectedValue.value)?.label ?? ''
   }
@@ -240,6 +247,13 @@ const updateActiveFromSelection = () => {
 
 const firstEnabledIndex = () => options.value.findIndex(option => !option.disabled)
 
+const lastEnabledIndex = () => {
+  for (let index = options.value.length - 1; index >= 0; index--) {
+    if (!options.value[index]?.disabled) return index
+  }
+  return -1
+}
+
 const moveActive = (direction: 1 | -1) => {
   if (options.value.length === 0) return
 
@@ -289,10 +303,17 @@ const updatePanelPosition = () => {
   }
 }
 
-const openPanel = async () => {
+const openPanel = async (initial?: 'first' | 'last') => {
   if (props.disabled) return
+  typeaheadBuffer = ''
+  if (typeaheadTimer) {
+    clearTimeout(typeaheadTimer)
+    typeaheadTimer = null
+  }
   readOptions()
   updateActiveFromSelection()
+  if (initial === 'first') activeIndex.value = firstEnabledIndex()
+  if (initial === 'last') activeIndex.value = lastEnabledIndex()
   updatePanelPosition()
   isOpen.value = true
   await nextTick()
@@ -333,6 +354,15 @@ const selectOption = (index: number) => {
 const setActive = (index: number) => {
   if (options.value[index]?.disabled) return
   activeIndex.value = index
+}
+
+const handlePanelMouseDown = (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null
+  // Mantém o foco no gatilho ao clicar numa opção, mas deixa a barra de
+  // rolagem do painel arrastar (o prevent no contêiner bloqueava).
+  if (target?.closest('[role="option"]')) {
+    event.preventDefault()
+  }
 }
 
 const handleDocumentPointerDown = (event: Event) => {
@@ -390,21 +420,22 @@ const handleKeydown = (event: KeyboardEvent) => {
       }
       return
     case 'Home':
-      if (!isOpen.value) return
       event.preventDefault()
-      activeIndex.value = firstEnabledIndex()
-      scrollActiveIntoView()
+      if (!isOpen.value) {
+        void openPanel('first')
+      } else {
+        activeIndex.value = firstEnabledIndex()
+        scrollActiveIntoView()
+      }
       return
     case 'End':
-      if (!isOpen.value) return
       event.preventDefault()
-      for (let index = options.value.length - 1; index >= 0; index--) {
-        if (!options.value[index]?.disabled) {
-          activeIndex.value = index
-          break
-        }
+      if (!isOpen.value) {
+        void openPanel('last')
+      } else {
+        activeIndex.value = lastEnabledIndex()
+        scrollActiveIntoView()
       }
-      scrollActiveIntoView()
       return
     case 'Enter':
     case ' ':
@@ -427,7 +458,15 @@ const handleKeydown = (event: KeyboardEvent) => {
       return
     default:
       if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        handleTypeahead(event.key)
+        if (!isOpen.value) {
+          event.preventDefault()
+          void openPanel().then(() => {
+            activeIndex.value = -1
+            handleTypeahead(event.key)
+          })
+        } else {
+          handleTypeahead(event.key)
+        }
       }
   }
 }
