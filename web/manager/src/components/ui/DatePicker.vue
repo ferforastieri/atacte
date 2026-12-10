@@ -29,8 +29,8 @@
         <div
           v-if="isOpen"
           ref="dropdownRef"
-          class="absolute mt-1 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
-          style="z-index: 10001; position: absolute; top: 100%; left: 0; right: 0;"
+          class="absolute mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
+          style="z-index: 10001; position: absolute; top: 100%; left: 0; width: max(20rem, 100%); max-width: calc(100vw - 2rem);"
         >
           <div class="px-4 pt-4 pb-3">
             <div class="flex items-center gap-3 mb-3">
@@ -43,37 +43,35 @@
               </button>
               
               <div class="flex items-center gap-2 flex-1 justify-center min-w-0">
-                <div class="relative flex-1 basis-0 min-w-0" @mousedown.stop>
-                  <select
-                    data-datepicker-month
-                    v-model="selectedMonth"
-                    class="w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink transition-all hover:border-line-strong focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-0"
-                    :style="{ appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', backgroundImage: 'none', paddingRight: '0.75rem' }"
-                    @change="updateCalendar"
-                    @mousedown.stop
-                    @click.stop
-                  >
-                    <option v-for="(month, index) in months" :key="index" :value="index + 1">
-                      {{ month }}
-                    </option>
-                  </select>
-                </div>
-                
-                <div class="relative flex-1 basis-0 min-w-0" @mousedown.stop>
-                  <select
-                    data-datepicker-year
-                    v-model="selectedYear"
-                    class="w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink transition-all hover:border-line-strong focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-0"
-                    :style="{ appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', backgroundImage: 'none', paddingRight: '0.75rem' }"
-                    @change="updateCalendar"
-                    @mousedown.stop
-                    @click.stop
-                  >
-                    <option v-for="year in years" :key="year" :value="year">
-                      {{ year }}
-                    </option>
-                  </select>
-                </div>
+                <BaseSelect
+                  v-model="selectedMonth"
+                  class="min-w-0 flex-1 basis-0"
+                  compact
+                  aria-label="Mês"
+                  data-datepicker-month
+                  @update:modelValue="updateCalendar"
+                  @mousedown.stop
+                  @click.stop
+                >
+                  <option v-for="(month, index) in months" :key="index" :value="index + 1">
+                    {{ month }}
+                  </option>
+                </BaseSelect>
+
+                <BaseSelect
+                  v-model="selectedYear"
+                  class="w-[4.75rem] shrink-0"
+                  compact
+                  aria-label="Ano"
+                  data-datepicker-year
+                  @update:modelValue="updateCalendar"
+                  @mousedown.stop
+                  @click.stop
+                >
+                  <option v-for="year in years" :key="year" :value="year">
+                    {{ year }}
+                  </option>
+                </BaseSelect>
               </div>
               
               <button
@@ -147,6 +145,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { parse, format } from 'date-fns'
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
+import BaseSelect from './BaseSelect.vue'
 
 const dropdownRef = ref<HTMLElement | null>(null)
 
@@ -405,6 +404,7 @@ const handleBlur = (event: FocusEvent) => {
 
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
+  if (target.closest('[data-base-select-panel]')) return
   const datePickerElement = document.getElementById(datePickerId.value)
   const dropdown = dropdownRef.value
   
