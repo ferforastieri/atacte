@@ -1,23 +1,8 @@
 <template>
   <div class="min-h-screen bg-canvas">
-    <AppHeader :show-logo="true" :show-back-button="true" :show-navigation="true" />
+    <AppHeader :show-logo="true" :show-back-button="true" :show-navigation="true" title="Códigos TOTP" />
 
     <main class="mx-auto w-full max-w-[1600px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8 md:pb-10 lg:px-10">
-      <section class="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-400">Cofre</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Códigos TOTP</h1>
-          <p class="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-muted">
-            Códigos de 6 dígitos renovados a cada 30 segundos.
-          </p>
-        </div>
-
-        <BaseButton variant="secondary" @click="$router.push('/dashboard')">
-          <LockClosedIcon class="mr-2 h-4 w-4" />
-          Voltar ao Dashboard
-        </BaseButton>
-      </section>
-
       <section class="mb-5 sm:mb-6">
         <div class="surface-card inline-flex items-center gap-3 p-4">
           <div class="icon-tile"><KeyIcon class="h-5 w-5" /></div>
@@ -86,7 +71,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { KeyIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
+import { KeyIcon } from '@heroicons/vue/24/outline'
 import { usePasswordsStore } from '@/stores/passwords'
 import type { PasswordEntry } from '@/api/passwords'
 import {

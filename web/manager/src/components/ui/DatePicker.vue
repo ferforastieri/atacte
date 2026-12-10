@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-1" :style="{ position: 'relative', zIndex: isOpen ? 10002 : 1 }">
+  <div class="space-y-1">
     <label 
       v-if="label" 
       :for="datePickerId"
@@ -12,6 +12,7 @@
     <div style="position: relative;">
       <button
         :id="datePickerId"
+        ref="triggerRef"
         type="button"
         :disabled="disabled"
         :class="buttonClasses"
@@ -25,13 +26,14 @@
         <ChevronDownIcon class="ml-auto h-4 w-4 text-ink-subtle" />
       </button>
       
-      <Transition name="dropdown">
-        <div
-          v-if="isOpen"
-          ref="dropdownRef"
-          class="absolute mt-1 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
-          style="z-index: 10001; position: absolute; top: 100%; left: 0; right: 0;"
-        >
+      <Teleport to="body">
+        <Transition name="dropdown">
+          <div
+            v-if="isOpen"
+            ref="dropdownRef"
+            class="fixed overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
+            :style="panelStyle"
+          >
           <div class="px-4 pt-4 pb-3">
             <div class="flex items-center gap-3 mb-3">
               <button
@@ -43,37 +45,35 @@
               </button>
               
               <div class="flex items-center gap-2 flex-1 justify-center min-w-0">
-                <div class="relative flex-1 basis-0 min-w-0" @mousedown.stop>
-                  <select
-                    data-datepicker-month
-                    v-model="selectedMonth"
-                    class="w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink transition-all hover:border-line-strong focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-0"
-                    :style="{ appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', backgroundImage: 'none', paddingRight: '0.75rem' }"
-                    @change="updateCalendar"
-                    @mousedown.stop
-                    @click.stop
-                  >
-                    <option v-for="(month, index) in months" :key="index" :value="index + 1">
-                      {{ month }}
-                    </option>
-                  </select>
-                </div>
-                
-                <div class="relative flex-1 basis-0 min-w-0" @mousedown.stop>
-                  <select
-                    data-datepicker-year
-                    v-model="selectedYear"
-                    class="w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink transition-all hover:border-line-strong focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-0"
-                    :style="{ appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', backgroundImage: 'none', paddingRight: '0.75rem' }"
-                    @change="updateCalendar"
-                    @mousedown.stop
-                    @click.stop
-                  >
-                    <option v-for="year in years" :key="year" :value="year">
-                      {{ year }}
-                    </option>
-                  </select>
-                </div>
+                <BaseSelect
+                  v-model="selectedMonth"
+                  class="min-w-0 flex-1 basis-0"
+                  compact
+                  aria-label="Mês"
+                  data-datepicker-month
+                  @update:modelValue="updateCalendar"
+                  @mousedown.stop
+                  @click.stop
+                >
+                  <option v-for="(month, index) in months" :key="index" :value="index + 1">
+                    {{ month }}
+                  </option>
+                </BaseSelect>
+
+                <BaseSelect
+                  v-model="selectedYear"
+                  class="w-[4.75rem] shrink-0"
+                  compact
+                  aria-label="Ano"
+                  data-datepicker-year
+                  @update:modelValue="updateCalendar"
+                  @mousedown.stop
+                  @click.stop
+                >
+                  <option v-for="year in years" :key="year" :value="year">
+                    {{ year }}
+                  </option>
+                </BaseSelect>
               </div>
               
               <button
@@ -129,8 +129,9 @@
               Limpar
             </button>
           </div>
-        </div>
-      </Transition>
+          </div>
+        </Transition>
+      </Teleport>
     </div>
     
     <p v-if="error" class="field-error">
@@ -144,11 +145,48 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { nextTick, ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { parse, format } from 'date-fns'
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
+import BaseSelect from './BaseSelect.vue'
 
 const dropdownRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelStyle = ref<Record<string, string>>({})
+
+const MARGIN = 8
+const GAP = 6
+const MIN_WIDTH = 320
+
+/// O popover é fixed e teleportado para o body. Assim a última coluna do
+/// grid de filtros não é cortada pelo overflow-x do shell.
+function updatePosition(): void {
+  const trigger = triggerRef.value
+  if (!trigger) return
+
+  const rect = trigger.getBoundingClientRect()
+  const width = Math.min(Math.max(MIN_WIDTH, rect.width), window.innerWidth - MARGIN * 2)
+  const left = Math.min(
+    Math.max(rect.left, MARGIN),
+    window.innerWidth - width - MARGIN,
+  )
+  const height = dropdownRef.value?.offsetHeight || 380
+  const below = window.innerHeight - rect.bottom - GAP - MARGIN
+  const above = rect.top - GAP - MARGIN
+  const openAbove = below < height && above > below
+  const available = openAbove ? above : below
+  const maxHeight = Math.max(Math.min(height, available), 160)
+
+  panelStyle.value = {
+    position: 'fixed',
+    left: `${left}px`,
+    top: `${openAbove ? Math.max(rect.top - GAP - Math.min(height, available), MARGIN) : rect.bottom + GAP}px`,
+    width: `${width}px`,
+    maxHeight: `${maxHeight}px`,
+    overflowY: maxHeight < height ? 'auto' : 'hidden',
+    zIndex: '10040',
+  }
+}
 
 interface Props {
   modelValue: string
@@ -385,6 +423,10 @@ const updateCalendar = () => {
 const toggleDropdown = () => {
   if (props.disabled) return
   isOpen.value = !isOpen.value
+  if (isOpen.value) {
+    updatePosition()
+    void nextTick(updatePosition)
+  }
   
   if (isOpen.value && props.modelValue) {
     const date = parse(props.modelValue, 'yyyy-MM-dd', new Date())
@@ -405,6 +447,7 @@ const handleBlur = (event: FocusEvent) => {
 
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
+  if (target.closest('[data-base-select-panel]')) return
   const datePickerElement = document.getElementById(datePickerId.value)
   const dropdown = dropdownRef.value
   
@@ -421,13 +464,20 @@ const handleClickOutside = (event: MouseEvent) => {
 watch(isOpen, (newValue) => {
   if (newValue) {
     document.addEventListener('click', handleClickOutside)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    void nextTick(updatePosition)
   } else {
     document.removeEventListener('click', handleClickOutside)
+    window.removeEventListener('resize', updatePosition)
+    window.removeEventListener('scroll', updatePosition, true)
   }
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
+  window.removeEventListener('resize', updatePosition)
+  window.removeEventListener('scroll', updatePosition, true)
 })
 
 watch(() => props.modelValue, (newValue) => {

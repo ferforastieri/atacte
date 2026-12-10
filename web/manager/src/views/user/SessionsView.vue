@@ -1,28 +1,8 @@
 <template>
   <div class="min-h-screen bg-canvas">
-    <AppHeader :show-logo="true" :show-navigation="true" />
+    <AppHeader :show-logo="true" :show-navigation="true" title="Sessões" />
 
     <main class="mx-auto w-full max-w-[1600px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8 md:pb-10 lg:px-10">
-      <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-400">Segurança</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Sessões</h1>
-          <p class="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-muted">
-            Dispositivos com acesso ao seu cofre. Encerre o que você não reconhece.
-          </p>
-        </div>
-
-        <BaseButton
-          variant="danger"
-          :loading="isRevokingAll"
-          :disabled="isRevokingAll || sessions.length === 0"
-          @click="openRevokeAllModal"
-        >
-          <TrashIcon v-if="!isRevokingAll" class="mr-2 h-4 w-4" />
-          Revogar Todas
-        </BaseButton>
-      </section>
-
       <div class="mb-5">
         <div v-if="isLoading" class="hero-card p-5">
           <div class="relative flex items-center gap-3">
@@ -54,6 +34,25 @@
       </div>
 
       <BaseCard>
+        <template #header>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="section-title">Dispositivos conectados</h2>
+              <p class="text-xs text-ink-muted">Encerre o acesso de qualquer sessão que não reconheça.</p>
+            </div>
+            <BaseButton
+              variant="danger"
+              size="sm"
+              :loading="isRevokingAll"
+              :disabled="isRevokingAll || isLoading || sessions.length === 0"
+              @click="openRevokeAllModal"
+            >
+              <TrashIcon v-if="!isRevokingAll" class="mr-1.5 h-4 w-4" />
+              Revogar Todas
+            </BaseButton>
+          </div>
+        </template>
+
         <div v-if="isLoading" class="p-1">
           <SkeletonTable :rows="5" :columns="6" />
         </div>

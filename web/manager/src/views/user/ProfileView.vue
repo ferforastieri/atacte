@@ -1,14 +1,8 @@
 <template>
   <div class="min-h-screen bg-canvas">
-    <AppHeader :show-logo="true" :show-navigation="true" />
+    <AppHeader :show-logo="true" :show-navigation="true" title="Perfil" />
 
     <main class="mx-auto w-full max-w-5xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8 md:pb-10 lg:px-10">
-      <section class="mb-6">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-400">Conta</p>
-        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Perfil</h1>
-        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Seus dados de acesso e o resumo do cofre.</p>
-      </section>
-
       <div v-if="isLoading" class="space-y-6">
         <div class="surface-card p-6">
           <div class="flex items-center gap-5">
