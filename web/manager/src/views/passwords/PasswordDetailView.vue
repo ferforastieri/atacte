@@ -8,14 +8,11 @@
     />
 
     <main v-if="isLoading" class="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10">
-      <div class="mb-6 flex items-center justify-between gap-4">
-        <div class="space-y-2">
-          <div class="skeleton h-3 w-24"></div>
-          <div class="skeleton h-7 w-56"></div>
-        </div>
+      <div class="mb-5 flex items-center justify-between gap-4">
+        <div class="skeleton h-3.5 w-40"></div>
         <div class="flex gap-2">
-          <div class="skeleton h-10 w-24 rounded-xl"></div>
-          <div class="skeleton h-10 w-24 rounded-xl"></div>
+          <div class="skeleton h-9 w-24 rounded-xl"></div>
+          <div class="skeleton h-9 w-24 rounded-xl"></div>
         </div>
       </div>
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -38,26 +35,22 @@
     </main>
 
     <main v-else-if="password" class="mx-auto w-full max-w-[1400px] px-4 py-6 pb-24 sm:px-6 sm:py-8 md:pb-10 lg:px-10">
-      <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-400">Credencial</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{{ password.name }}</h1>
-          <p class="mt-1.5 text-sm text-ink-muted">
-            Atualizada em {{ formatDate(password.updatedAt) }}
-          </p>
-        </div>
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-ink-muted">
+          Atualizada em {{ formatDate(password.updatedAt) }}
+        </p>
 
         <div class="flex flex-wrap gap-2">
-          <BaseButton variant="secondary" :disabled="isRemovingTotp" @click="editPassword">
-            <PencilIcon class="mr-2 h-4 w-4" />
+          <BaseButton size="sm" variant="secondary" :disabled="isRemovingTotp" @click="editPassword">
+            <PencilIcon class="mr-1.5 h-4 w-4" />
             Editar
           </BaseButton>
-          <BaseButton variant="danger" :disabled="isDeleting" @click="deletePassword">
-            <TrashIcon class="mr-2 h-4 w-4" />
+          <BaseButton size="sm" variant="danger" :disabled="isDeleting" @click="deletePassword">
+            <TrashIcon class="mr-1.5 h-4 w-4" />
             Deletar
           </BaseButton>
         </div>
-      </section>
+      </div>
 
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">

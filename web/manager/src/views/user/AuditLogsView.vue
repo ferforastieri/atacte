@@ -1,16 +1,8 @@
 <template>
   <div class="min-h-screen bg-canvas">
-    <AppHeader :show-logo="true" :show-navigation="true" />
+    <AppHeader :show-logo="true" :show-navigation="true" title="Auditoria" />
 
     <main class="mx-auto w-full max-w-[1600px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8 md:pb-10 lg:px-10">
-      <section class="mb-6">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-400">Segurança</p>
-        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Auditoria</h1>
-        <p class="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-muted">
-          Acessos, alterações e eventos do cofre em ordem cronológica.
-        </p>
-      </section>
-
       <section class="mb-5 border-b border-line pb-5">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_0.8fr_0.8fr]">
           <BaseInput

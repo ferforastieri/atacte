@@ -1,40 +1,8 @@
 <template>
   <div class="min-h-screen bg-canvas">
-    <AppHeader :show-logo="true" :show-navigation="true" />
+    <AppHeader :show-logo="true" :show-navigation="true" title="Senhas" />
 
     <main class="mx-auto w-full max-w-[1600px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8 md:pb-10 lg:px-10">
-      <section class="mb-6 flex flex-col gap-4 sm:mb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-700 dark:text-primary-400">Cofre</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Senhas</h1>
-          <p class="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-muted">
-            Guarde, encontre e copie suas credenciais sem sair do cofre.
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <BaseButton
-            variant="secondary"
-            :loading="isExporting"
-            :disabled="isExporting"
-            @click="exportPasswords"
-          >
-            <ArrowDownTrayIcon v-if="!isExporting" class="mr-2 h-4 w-4" />
-            Exportar
-          </BaseButton>
-
-          <BaseButton variant="secondary" @click="showImportModal = true">
-            <ArrowUpTrayIcon class="mr-2 h-4 w-4" />
-            Importar
-          </BaseButton>
-
-          <BaseButton @click="showCreateModal = true">
-            <PlusIcon class="mr-2 h-4 w-4" />
-            Nova Senha
-          </BaseButton>
-        </div>
-      </section>
-
       <section class="mb-5 grid grid-cols-2 gap-3 sm:mb-6 lg:grid-cols-4">
         <div class="surface-card p-4">
           <div class="flex items-center gap-3">
@@ -125,6 +93,28 @@
             >
               <HeartIcon class="mr-1.5 h-4 w-4" :class="{ 'fill-current': showOnlyFavorites }" />
               {{ showOnlyFavorites ? 'Todas' : 'Favoritas' }}
+            </BaseButton>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <BaseButton
+              variant="secondary"
+              :loading="isExporting"
+              :disabled="isExporting"
+              @click="exportPasswords"
+            >
+              <ArrowDownTrayIcon v-if="!isExporting" class="mr-2 h-4 w-4" />
+              Exportar
+            </BaseButton>
+
+            <BaseButton variant="secondary" @click="showImportModal = true">
+              <ArrowUpTrayIcon class="mr-2 h-4 w-4" />
+              Importar
+            </BaseButton>
+
+            <BaseButton class="col-span-2 sm:col-span-1" @click="showCreateModal = true">
+              <PlusIcon class="mr-2 h-4 w-4" />
+              Nova Senha
             </BaseButton>
           </div>
         </div>
