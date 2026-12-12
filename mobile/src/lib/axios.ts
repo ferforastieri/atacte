@@ -33,7 +33,13 @@ apiClient.interceptors.request.use(
       // O token do Cloudflare Access fica associado ao servidor salvo e nunca
       // vai para outro host.
       const access = await loadCloudflareAccess();
-      if (access && sameOrigin(access.baseUrl, serverUrl)) {
+      const absoluteTarget =
+        typeof config.url === 'string' && /^[a-z][a-z\d+.-]*:\/\//i.test(config.url);
+      if (
+        access &&
+        sameOrigin(access.baseUrl, serverUrl) &&
+        (!absoluteTarget || sameOrigin(access.baseUrl, config.url as string))
+      ) {
         Object.assign(config.headers, cloudflareAccessHeaders(access));
       }
 
@@ -69,6 +75,20 @@ let reauthentication: Promise<boolean> | null = null
 apiClient.interceptors.response.use(
   async (response: AxiosResponse) => {
     const serverUrl = response.config.baseURL;
+    const sentAccessToken = Boolean(response.config.headers?.['CF-Access-Client-Id']);
+    if (sentAccessToken && isCloudflareAccessBlockResponse(response)) {
+      DeviceEventEmitter.emit('api-response-toast', {
+        type: 'error',
+        message: CLOUDFLARE_ACCESS_REJECTED_MESSAGE,
+      });
+      const accessError = new Error(CLOUDFLARE_ACCESS_REJECTED_MESSAGE) as Error & {
+        response?: AxiosResponse;
+        config?: InternalAxiosRequestConfig;
+      };
+      accessError.response = response;
+      accessError.config = response.config;
+      throw accessError;
+    }
     const setCookie = response.headers['set-cookie'];
     if (serverUrl && setCookie) {
       const values = Array.isArray(setCookie) ? setCookie : [setCookie];

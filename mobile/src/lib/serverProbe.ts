@@ -1,9 +1,11 @@
 import axios from 'axios';
 import {
+  CLOUDFLARE_ACCESS_INVALID_TOKEN_MESSAGE,
   CLOUDFLARE_ACCESS_REJECTED_MESSAGE,
   cloudflareAccessHeaders,
   isCloudflareAccessBlockError,
   isCloudflareAccessBlockResponse,
+  parseAccessToken,
 } from './cloudflareAccess';
 
 /**
@@ -15,6 +17,9 @@ export async function probeAtacteServer(
   token?: string,
   timeout = 15000,
 ): Promise<void> {
+  if (token && !parseAccessToken(token)) {
+    throw new Error(CLOUDFLARE_ACCESS_INVALID_TOKEN_MESSAGE);
+  }
   const headers = token ? cloudflareAccessHeaders({ token }) : undefined;
 
   let response;

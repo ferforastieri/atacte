@@ -6,6 +6,9 @@ export const CLOUDFLARE_ACCESS_REJECTED_MESSAGE =
 
 const STORAGE_KEY = 'atacte_cloudflare_access_v1';
 
+export const CLOUDFLARE_ACCESS_INVALID_TOKEN_MESSAGE =
+  'Cole as duas linhas do Service Token: CF-Access-Client-Id e CF-Access-Client-Secret.';
+
 export interface CloudflareAccess {
   baseUrl: string;
   token: string;
@@ -27,13 +30,36 @@ export function sameOrigin(left: string, right: string): boolean {
 }
 
 /**
- * O Cloudflare Access usa dois valores. O Fernando cola um token único na
- * tela; quando ele vem no formato client-id:client-secret, separamos aqui.
- * O mapeamento de um token opaco em um único header fica pendente de
- * confirmação, por isso este é o único ponto que monta os headers.
+ * O Cloudflare Access usa dois valores (Client ID e Secret), mas a tela tem
+ * um campo único. Aceita o par colado como `client-id:client-secret` ou as
+ * duas linhas que o Cloudflare mostra:
+ *   CF-Access-Client-Id: ...
+ *   CF-Access-Client-Secret: ...
  */
+function parseHeaderLines(token: string): { clientId: string; clientSecret: string } | null {
+  let clientId = '';
+  let clientSecret = '';
+  token.split(/\r?\n/).forEach((line) => {
+    const trimmed = line.trim();
+    const separator = trimmed.indexOf(':');
+    if (separator <= 0) return;
+    const key = trimmed.slice(0, separator).trim().toLowerCase();
+    const value = trimmed.slice(separator + 1).trim();
+    if (key === 'cf-access-client-id') clientId = value;
+    if (key === 'cf-access-client-secret') clientSecret = value;
+  });
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
+}
+
 export function parseAccessToken(token: string): { clientId: string; clientSecret: string } | null {
   const trimmed = token.trim();
+  if (!trimmed) return null;
+
+  const headerStyle = /(^|\n)\s*cf-access-client-(id|secret)\s*:/i.test(trimmed);
+  if (headerStyle) return parseHeaderLines(trimmed);
+  if (trimmed.includes('\n')) return null;
+
   const separator = trimmed.indexOf(':');
   if (separator <= 0 || separator === trimmed.length - 1) return null;
   const clientId = trimmed.slice(0, separator).trim();
@@ -79,6 +105,9 @@ export async function saveCloudflareAccess(access: CloudflareAccess): Promise<vo
   };
   if (!payload.baseUrl || !payload.token) {
     throw new Error('Informe o Token do Cloudflare Access.');
+  }
+  if (!parseAccessToken(payload.token)) {
+    throw new Error(CLOUDFLARE_ACCESS_INVALID_TOKEN_MESSAGE);
   }
   await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(payload));
 }

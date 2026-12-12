@@ -546,11 +546,11 @@ const SettingsScreen: React.FC = () => {
         loading={isAccessBusy}
       >
         <Text style={{ marginBottom: spacing.lg, fontSize: typography.body, lineHeight: 21, color: colors.inkMuted }}>
-          Cole o token do Service Token. O aplicativo guarda o valor no cofre seguro do aparelho.
+          Cole as duas linhas do Service Token, com CF-Access-Client-Id e CF-Access-Client-Secret. O valor fica no cofre seguro do aparelho.
         </Text>
         <Input
           label="Token do Cloudflare Access"
-          placeholder="Cole o token completo"
+          placeholder="Cole as duas linhas do Service Token"
           value={accessTokenInput}
           onChangeText={(value) => {
             setAccessTokenInput(value);
