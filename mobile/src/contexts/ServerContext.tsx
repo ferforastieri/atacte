@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { clearCloudflareAccess, loadCloudflareAccess, sameOrigin } from '../lib/cloudflareAccess';
 
 export const SERVER_URL_STORAGE_KEY = 'server_url';
 
@@ -54,12 +55,18 @@ export function ServerProvider({ children }: { children: ReactNode }) {
 
   const connectToServer = async (url: string) => {
     const normalizedUrl = normalizeServerUrl(url);
+    // Token do Access pertence ao servidor: um token de outro host é descartado.
+    const access = await loadCloudflareAccess();
+    if (access && !sameOrigin(access.baseUrl, normalizedUrl)) {
+      await clearCloudflareAccess();
+    }
     await AsyncStorage.setItem(SERVER_URL_STORAGE_KEY, normalizedUrl);
     setServerUrl(normalizedUrl);
   };
 
   const clearServer = async () => {
     await AsyncStorage.removeItem(SERVER_URL_STORAGE_KEY);
+    await clearCloudflareAccess();
     setServerUrl(null);
   };
 

@@ -3,6 +3,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceEventEmitter } from 'react-native';
 import { SERVER_URL_STORAGE_KEY } from '../contexts/ServerContext';
 import CookieManager from '@preeternal/react-native-cookie-manager';
+import {
+  CLOUDFLARE_ACCESS_REJECTED_MESSAGE,
+  cloudflareAccessHeaders,
+  isCloudflareAccessBlockResponse,
+  loadCloudflareAccess,
+  sameOrigin,
+} from './cloudflareAccess';
 
 const apiClient: AxiosInstance = axios.create({
   timeout: 20000,
@@ -22,6 +29,13 @@ apiClient.interceptors.request.use(
         throw new Error('Nenhum servidor foi configurado.');
       }
       config.baseURL = serverUrl;
+
+      // O token do Cloudflare Access fica associado ao servidor salvo e nunca
+      // vai para outro host.
+      const access = await loadCloudflareAccess();
+      if (access && sameOrigin(access.baseUrl, serverUrl)) {
+        Object.assign(config.headers, cloudflareAccessHeaders(access));
+      }
 
       const cookieHeader = await CookieManager.getCookieHeader(serverUrl);
       if (cookieHeader) config.headers.Cookie = cookieHeader;
@@ -68,6 +82,14 @@ apiClient.interceptors.response.use(
   },
   async (error) => {
     if (error.response) {
+      const sentAccessToken = Boolean(error.config?.headers?.['CF-Access-Client-Id']);
+      if (sentAccessToken && isCloudflareAccessBlockResponse(error.response)) {
+        error.message = CLOUDFLARE_ACCESS_REJECTED_MESSAGE;
+        error.response.data = {
+          success: false,
+          message: CLOUDFLARE_ACCESS_REJECTED_MESSAGE,
+        };
+      }
       const { status, data } = error.response
       if (status === 403 && data?.requiresReauthentication && !error.config?._securityRetry) {
         reauthentication ??= new Promise<boolean>(resolve => { DeviceEventEmitter.emit('reauthentication-required', resolve) }).finally(() => { reauthentication = null })
