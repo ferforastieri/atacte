@@ -139,6 +139,8 @@ export default function ServerSetupScreen() {
                     setError('');
                   }}
                   secureTextEntry
+                  multiline
+                  numberOfLines={3}
                   autoCapitalize="none"
                   disabled={isLoading}
                   helperText="Cole as duas linhas exatamente como o Cloudflare mostra."

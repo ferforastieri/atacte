@@ -37,17 +37,10 @@ export function sameOrigin(left: string, right: string): boolean {
  *   CF-Access-Client-Secret: ...
  */
 function parseHeaderLines(token: string): { clientId: string; clientSecret: string } | null {
-  let clientId = '';
-  let clientSecret = '';
-  token.split(/\r?\n/).forEach((line) => {
-    const trimmed = line.trim();
-    const separator = trimmed.indexOf(':');
-    if (separator <= 0) return;
-    const key = trimmed.slice(0, separator).trim().toLowerCase();
-    const value = trimmed.slice(separator + 1).trim();
-    if (key === 'cf-access-client-id') clientId = value;
-    if (key === 'cf-access-client-secret') clientSecret = value;
-  });
+  // Aceita \n, \r\n ou espaço entre as linhas: alguns teclados Android
+  // colapsam a quebra de linha ao colar em campo de senha.
+  const clientId = token.match(/cf-access-client-id\s*:\s*(\S+)/i)?.[1] ?? '';
+  const clientSecret = token.match(/cf-access-client-secret\s*:\s*(\S+)/i)?.[1] ?? '';
   if (!clientId || !clientSecret) return null;
   return { clientId, clientSecret };
 }
@@ -56,7 +49,7 @@ export function parseAccessToken(token: string): { clientId: string; clientSecre
   const trimmed = token.trim();
   if (!trimmed) return null;
 
-  const headerStyle = /(^|\n)\s*cf-access-client-(id|secret)\s*:/i.test(trimmed);
+  const headerStyle = /cf-access-client-(id|secret)\s*:/i.test(trimmed);
   if (headerStyle) return parseHeaderLines(trimmed);
   if (trimmed.includes('\n')) return null;
 

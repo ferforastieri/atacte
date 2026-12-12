@@ -557,6 +557,8 @@ const SettingsScreen: React.FC = () => {
             setAccessError('');
           }}
           secureTextEntry
+          multiline
+          numberOfLines={3}
           autoCapitalize="none"
           disabled={isAccessBusy}
           error={accessError || undefined}
