@@ -20,7 +20,15 @@ import { useBiometricLock } from '../components/auth/BiometricLock';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { useServer } from '../contexts/ServerContext';
 import { userService } from '../services/users/userService';
+import {
+  clearCloudflareAccess,
+  loadCloudflareAccess,
+  sameOrigin,
+  saveCloudflareAccess,
+} from '../lib/cloudflareAccess';
+import { probeAtacteServer } from '../lib/serverProbe';
 import { radii, spacing, touch, typography } from '../theme/tokens';
 
 const SettingsScreen: React.FC = () => {
@@ -29,6 +37,7 @@ const SettingsScreen: React.FC = () => {
   const { isDark, colors, toggleTheme } = useTheme();
   const { user, refreshUser } = useAuth();
   const { showSuccess, showError } = useToast();
+  const { serverUrl } = useServer();
 
   const [name, setName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -38,6 +47,11 @@ const SettingsScreen: React.FC = () => {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isChangingBiometric, setIsChangingBiometric] = useState(false);
   const [showImagePickerModal, setShowImagePickerModal] = useState(false);
+  const [hasAccessToken, setHasAccessToken] = useState(false);
+  const [accessTokenInput, setAccessTokenInput] = useState('');
+  const [accessError, setAccessError] = useState('');
+  const [isAccessBusy, setIsAccessBusy] = useState(false);
+  const [showAccessModal, setShowAccessModal] = useState(false);
 
   const handleBack = () => {
     if ('jumpTo' in navigation) {
@@ -59,6 +73,89 @@ const SettingsScreen: React.FC = () => {
   useEffect(() => {
     void loadUserProfile();
   }, []);
+
+  useEffect(() => {
+    void loadAccessState();
+  }, [serverUrl]);
+
+  const loadAccessState = async () => {
+    const access = await loadCloudflareAccess();
+    setHasAccessToken(Boolean(access && serverUrl && sameOrigin(access.baseUrl, serverUrl)));
+  };
+
+  const openAccessModal = () => {
+    setAccessTokenInput('');
+    setAccessError('');
+    setShowAccessModal(true);
+  };
+
+  const handleSaveAccess = async () => {
+    if (isAccessBusy) return;
+    if (!serverUrl) {
+      setAccessError('Configure o servidor antes do token.');
+      return;
+    }
+    const token = accessTokenInput.trim();
+    if (!token) {
+      setAccessError('Informe o Token do Cloudflare Access.');
+      return;
+    }
+
+    setIsAccessBusy(true);
+    setAccessError('');
+    try {
+      await probeAtacteServer(serverUrl, token);
+      await saveCloudflareAccess({ baseUrl: serverUrl, token });
+      setHasAccessToken(true);
+      setAccessTokenInput('');
+      setShowAccessModal(false);
+      showSuccess('Token do Cloudflare Access salvo.');
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : 'Não foi possível validar o token.');
+    } finally {
+      setIsAccessBusy(false);
+    }
+  };
+
+  const handleTestAccess = async () => {
+    if (isAccessBusy) return;
+    setIsAccessBusy(true);
+    try {
+      const access = await loadCloudflareAccess();
+      if (!access || !serverUrl || !sameOrigin(access.baseUrl, serverUrl)) {
+        throw new Error('Nenhum token configurado para este servidor.');
+      }
+      await probeAtacteServer(serverUrl, access.token);
+      showSuccess('Cloudflare Access aceitou o token.');
+    } catch (error) {
+      showError(error instanceof Error ? error.message : 'Não foi possível testar o token.');
+    } finally {
+      setIsAccessBusy(false);
+    }
+  };
+
+  const handleRemoveAccess = () => {
+    Alert.alert(
+      'Remover token',
+      'O aplicativo volta a acessar o servidor sem o Cloudflare Access.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              await clearCloudflareAccess();
+              setHasAccessToken(false);
+              setAccessTokenInput('');
+              setShowAccessModal(false);
+              showSuccess('Token do Cloudflare Access removido.');
+            })();
+          },
+        },
+      ],
+    );
+  };
 
   const loadUserProfile = async () => {
     setIsProfileLoading(true);
@@ -327,6 +424,45 @@ const SettingsScreen: React.FC = () => {
 
         <Card style={{ marginBottom: spacing.lg }}>
           <Text style={{ fontSize: typography.title, fontWeight: typography.weights.semibold, color: colors.ink, marginBottom: spacing.sm }}>
+            Acesso externo
+          </Text>
+          {settingRow(
+            'Cloudflare Access',
+            hasAccessToken
+              ? 'Token guardado para este servidor.'
+              : 'Sem token. Necessário apenas fora da rede local.',
+            <Text style={{ fontSize: typography.body, color: colors.inkMuted }}>
+              {hasAccessToken ? '••••••••' : 'Desativado'}
+            </Text>,
+            'shield-checkmark-outline',
+          )}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
+            <Button
+              title="Testar"
+              variant="secondary"
+              size="sm"
+              onPress={handleTestAccess}
+              loading={isAccessBusy}
+              disabled={isAccessBusy || !hasAccessToken}
+            />
+            <Button
+              title={hasAccessToken ? 'Trocar token' : 'Configurar'}
+              variant="subtle"
+              size="sm"
+              onPress={openAccessModal}
+              disabled={isAccessBusy}
+            />
+            {hasAccessToken ? (
+              <Button title="Remover" variant="ghost" size="sm" onPress={handleRemoveAccess} disabled={isAccessBusy} />
+            ) : null}
+          </View>
+          <Text style={{ marginTop: spacing.sm, fontSize: typography.label, lineHeight: 17, color: colors.inkMuted }}>
+            O token fica no cofre seguro do aparelho e só é enviado para este servidor.
+          </Text>
+        </Card>
+
+        <Card style={{ marginBottom: spacing.lg }}>
+          <Text style={{ fontSize: typography.title, fontWeight: typography.weights.semibold, color: colors.ink, marginBottom: spacing.sm }}>
             Aparência
           </Text>
           {settingRow(
@@ -398,6 +534,51 @@ const SettingsScreen: React.FC = () => {
           <Ionicons name="images-outline" size={22} color={colors.primaryText} />
           <Text style={{ fontSize: typography.body, fontWeight: typography.weights.medium, color: colors.ink }}>Galeria</Text>
         </TouchableOpacity>
+      </Modal>
+
+      <Modal
+        visible={showAccessModal}
+        onClose={() => setShowAccessModal(false)}
+        title="Cloudflare Access"
+        subtitle="Token do serviço"
+        icon={<Ionicons name="shield-checkmark-outline" size={22} color={colors.primarySoftText} />}
+        size="sm"
+        loading={isAccessBusy}
+      >
+        <Text style={{ marginBottom: spacing.lg, fontSize: typography.body, lineHeight: 21, color: colors.inkMuted }}>
+          Cole as duas linhas do Service Token, com CF-Access-Client-Id e CF-Access-Client-Secret. O valor fica no cofre seguro do aparelho.
+        </Text>
+        <Input
+          label="Token do Cloudflare Access"
+          placeholder="Cole as duas linhas do Service Token"
+          value={accessTokenInput}
+          onChangeText={(value) => {
+            setAccessTokenInput(value);
+            setAccessError('');
+          }}
+          secureTextEntry
+          multiline
+          numberOfLines={3}
+          autoCapitalize="none"
+          disabled={isAccessBusy}
+          error={accessError || undefined}
+          leftIcon={<Ionicons name="key-outline" size={19} color={colors.inkSubtle} />}
+        />
+        <Button
+          title="Salvar e testar"
+          onPress={handleSaveAccess}
+          loading={isAccessBusy}
+          disabled={isAccessBusy || !accessTokenInput.trim()}
+        />
+        {hasAccessToken ? (
+          <Button
+            title="Remover token"
+            variant="ghost"
+            onPress={handleRemoveAccess}
+            disabled={isAccessBusy}
+            style={{ marginTop: spacing.sm }}
+          />
+        ) : null}
       </Modal>
     </View>
   );
