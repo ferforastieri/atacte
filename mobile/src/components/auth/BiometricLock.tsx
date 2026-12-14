@@ -1,9 +1,20 @@
 import React, { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BlurView } from 'expo-blur';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Input, SkeletonDetail } from '../shared';
+import { Button, Input } from '../shared';
 import { IconTile } from '../shared/IconTile';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -13,33 +24,57 @@ import api from '../../lib/axios';
 const BiometricContext = createContext({ enabled: false, changeEnabled: async (_enabled: boolean): Promise<void> => {} });
 export const useBiometricLock = () => useContext(BiometricContext);
 
+type BiometricResult = { ok: boolean; message: string };
+
+async function authenticateWithBiometrics(): Promise<BiometricResult> {
+  try {
+    const hasHardware = await LocalAuthentication.hasHardwareAsync();
+    const isEnrolled = hasHardware && (await LocalAuthentication.isEnrolledAsync());
+    if (!hasHardware || !isEnrolled) {
+      return { ok: false, message: 'Biometria indisponível neste aparelho. Use a senha da conta.' };
+    }
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: 'Desbloquear Atacte',
+      disableDeviceFallback: true,
+      biometricsSecurityLevel: 'strong',
+      cancelLabel: 'Cancelar',
+    });
+    if (result.success) return { ok: true, message: '' };
+    return { ok: false, message: 'Biometria não confirmada. Use a senha da conta.' };
+  } catch {
+    return { ok: false, message: 'Não foi possível usar a biometria. Use a senha da conta.' };
+  }
+}
+
 export default function BiometricLock({ children }: { children: ReactNode }) {
   const { isAuthenticated, user, logout } = useAuth();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [enabled, setEnabled] = useState(false), [ready, setReady] = useState(false);
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [locked, setLocked] = useState(true), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [locked, setLocked] = useState(true), [promptPassword, setPromptPassword] = useState(false);
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
   const [password, setPassword] = useState('');
+  const [resumeTick, setResumeTick] = useState(0);
   const authenticating = useRef(false);
+  const wasBackground = useRef(false);
   const key = 'atacte:biometric:' + (user?.id || '');
 
   useEffect(() => {
     let active = true;
     setReady(false);
     setLocked(true);
+    setPromptPassword(false);
     setPassword('');
+    setMessage('');
     AsyncStorage.getItem(key)
       .then((value) => {
         if (active) {
           setEnabled(value === 'true');
-          setLoadedKey(key);
           setReady(true);
         }
       })
       .catch(() => {
         if (active) {
           setEnabled(true);
-          setLoadedKey(key);
           setReady(true);
         }
       });
@@ -50,104 +85,200 @@ export default function BiometricLock({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' && !authenticating.current) {
+      if (state !== 'active') {
+        if (authenticating.current) return;
+        wasBackground.current = true;
         setLocked(true);
+        setPromptPassword(false);
         setPassword('');
+        setMessage('');
+        return;
+      }
+      if (wasBackground.current && !authenticating.current) {
+        wasBackground.current = false;
+        setLocked(true);
+        setPromptPassword(false);
+        setResumeTick((tick) => tick + 1);
       }
     });
     return () => listener.remove();
   }, []);
 
-  const biometric = async () => {
-    if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync())) {
-      throw new Error('Cadastre a biometria nas configurações do celular.');
-    }
-    authenticating.current = true;
-    try {
-      const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Desbloquear Atacte',
-        disableDeviceFallback: true,
-        biometricsSecurityLevel: 'strong',
-        cancelLabel: 'Cancelar',
-      });
-      if (!result.success) throw new Error('Biometria não confirmada. Tente novamente ou use sua senha.');
-    } finally {
-      authenticating.current = false;
-    }
+  const unlockContent = () => {
+    if (AppState.currentState !== 'active') return;
+    setLocked(false);
+    setPromptPassword(false);
+    setPassword('');
+    setMessage('');
   };
 
+  useEffect(() => {
+    if (!isAuthenticated || !enabled || !ready || !locked || promptPassword) return;
+    if (AppState.currentState !== 'active') return;
+    let active = true;
+    authenticating.current = true;
+    setBusy(true);
+    setMessage('');
+    void authenticateWithBiometrics().then((result) => {
+      authenticating.current = false;
+      setBusy(false);
+      if (!active) return;
+      if (result.ok) {
+        unlockContent();
+        return;
+      }
+      setMessage(result.message);
+      setPromptPassword(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, enabled, ready, locked, promptPassword, resumeTick]);
+
   const changeEnabled = async (value: boolean) => {
-    await biometric();
+    const result = await authenticateWithBiometrics();
+    if (!result.ok) throw new Error(result.message);
     await AsyncStorage.setItem(key, String(value));
     setEnabled(value);
     setLocked(false);
+    setPromptPassword(false);
+    setMessage('');
   };
 
-  const unlock = async (withPassword = false) => {
-    if (busy) return;
+  const unlockWithPassword = async () => {
+    if (busy || !password) return;
     setBusy(true);
     setMessage('');
     try {
-      if (withPassword) await api.post('/auth/reauthenticate', { password });
-      else await biometric();
-      if (AppState.currentState === 'active') setLocked(false);
-      setPassword('');
-    } catch (error) {
-      setMessage(withPassword ? 'Não foi possível confirmar sua senha. Tente novamente ou entre na conta de novo.' : error instanceof Error ? error.message : 'Não foi possível desbloquear.');
+      const response = await api.post('/auth/reauthenticate', { password });
+      if (response.data?.success === false) throw new Error('Senha não confirmada');
+      unlockContent();
+    } catch {
+      setMessage('Senha incorreta. Tente novamente ou entre na conta de novo.');
     } finally {
       setBusy(false);
     }
   };
 
-  if (isAuthenticated && (!ready || loadedKey !== key)) return <SkeletonDetail showSecret={false} />;
+  const retryBiometric = () => {
+    if (busy) return;
+    setPromptPassword(false);
+    setMessage('');
+    setResumeTick((tick) => tick + 1);
+  };
+
+  const showLock = isAuthenticated && (ready ? enabled && locked : true);
+  const strongScrim = Platform.OS === 'android' && Number(Platform.Version) < 31;
+
+  const prompt = promptPassword ? (
+    <View
+      style={{
+        width: '100%',
+        maxWidth: 420,
+        padding: spacing.xl,
+        borderRadius: radii['2xl'],
+        borderWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: colors.surface,
+        gap: spacing.md,
+      }}
+    >
+      <View style={{ alignItems: 'center', marginBottom: spacing.xs }}>
+        <IconTile size={64}>
+          <Ionicons name="lock-closed-outline" size={28} color={colors.primarySoftText} />
+        </IconTile>
+        <Text style={{ marginTop: spacing.md, fontSize: typography.headline, fontWeight: typography.weights.bold, color: colors.ink, textAlign: 'center' }}>
+          Atacte bloqueado
+        </Text>
+        <Text style={{ marginTop: spacing.xs, fontSize: typography.body, lineHeight: 20, color: colors.inkMuted, textAlign: 'center' }}>
+          Use a senha da conta para continuar.
+        </Text>
+      </View>
+
+      {message ? (
+        <Text accessibilityRole="alert" style={{ fontSize: typography.body, color: colors.dangerText, lineHeight: 20 }}>{message}</Text>
+      ) : null}
+
+      <Input
+        label="Senha da conta"
+        placeholder="Digite sua senha"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="current-password"
+        disabled={busy}
+      />
+
+      <Button title="Desbloquear" onPress={() => { void unlockWithPassword(); }} loading={busy} disabled={busy || !password} />
+      <Button title="Tentar biometria" variant="secondary" onPress={retryBiometric} disabled={busy} />
+      <Button title="Entrar novamente" variant="ghost" onPress={() => { void logout(); }} disabled={busy} />
+    </View>
+  ) : (
+    <ActivityIndicator
+      size="small"
+      color={colors.inkMuted}
+      style={{ opacity: 0.7 }}
+      accessibilityLabel="Aguardando biometria"
+    />
+  );
 
   return (
     <BiometricContext.Provider value={{ enabled, changeEnabled }}>
-      {isAuthenticated && enabled && locked ? (
-        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.canvas }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: spacing['2xl'] }}>
-            <View style={{ alignItems: 'center', marginBottom: spacing['2xl'] }}>
-              <IconTile size={72}>
-                <Ionicons name="lock-closed-outline" size={32} color={colors.primarySoftText} />
-              </IconTile>
-              <Text style={{ marginTop: spacing.lg, fontSize: typography.headline, fontWeight: typography.weights.bold, color: colors.ink, textAlign: 'center' }}>
-                Aplicativo bloqueado
-              </Text>
-              <Text style={{ marginTop: spacing.sm, fontSize: typography.body, lineHeight: 21, color: colors.inkMuted, textAlign: 'center' }}>
-                Desbloqueie com biometria ou com a senha da sua conta.
-              </Text>
-            </View>
+      <View style={{ flex: 1 }}>
+        <View
+          style={{ flex: 1 }}
+          pointerEvents={showLock ? 'none' : 'auto'}
+          accessibilityElementsHidden={showLock}
+          importantForAccessibility={showLock ? 'no-hide-descendants' : 'auto'}
+          aria-hidden={showLock}
+        >
+          {children}
+        </View>
 
+        {showLock ? (
+          <View
+            style={[StyleSheet.absoluteFill, { zIndex: 10, elevation: 10 }]}
+            accessibilityViewIsModal
+            importantForAccessibility="yes"
+          >
+            <BlurView
+              intensity={45}
+              tint={isDark ? 'dark' : 'light'}
+              experimentalBlurMethod="dimezisBlurView"
+              style={StyleSheet.absoluteFill}
+            />
             <View
-              style={{
-                padding: spacing.xl,
-                borderRadius: radii['2xl'],
-                borderWidth: 1,
-                borderColor: colors.line,
-                backgroundColor: colors.surface,
-                gap: spacing.md,
-              }}
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: colors.canvas, opacity: strongScrim ? 0.82 : 0.18 },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim, opacity: 0.35 }]}
+            />
+            <Pressable
+              accessible={false}
+              importantForAccessibility="no"
+              style={StyleSheet.absoluteFill}
+              onPress={() => undefined}
+            />
+            <KeyboardAvoidingView
+              style={{ flex: 1 }}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             >
-              {message ? (
-                <Text style={{ fontSize: typography.body, color: colors.dangerText, lineHeight: 20 }}>{message}</Text>
-              ) : null}
-
-              <Input
-                label="Senha da conta"
-                placeholder="Digite sua senha"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                disabled={busy}
-              />
-
-              <Button title="Desbloquear com biometria" onPress={() => unlock()} loading={busy} icon={<Ionicons name="finger-print-outline" size={18} color={colors.onPrimary} />} />
-              <Button title="Desbloquear com senha" variant="secondary" onPress={() => unlock(true)} disabled={busy || !password} />
-              <Button title="Entrar novamente" variant="ghost" onPress={logout} disabled={busy} />
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      ) : children}
+              <ScrollView
+                contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing['2xl'] }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                {prompt}
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </View>
+        ) : null}
+      </View>
     </BiometricContext.Provider>
   );
 }

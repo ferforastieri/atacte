@@ -74,9 +74,18 @@ export const Input: React.FC<InputProps> = ({
         </Text>
       ) : null}
 
-      <View style={{ position: 'relative', flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ position: 'relative', flexDirection: 'row', alignItems: 'stretch' }}>
         {leftIcon ? (
-          <View style={{ position: 'absolute', left: spacing.md, zIndex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              position: 'absolute',
+              left: spacing.md,
+              zIndex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              ...(multiline ? { top: spacing.md } : { top: 0, bottom: 0 }),
+            }}
+          >
             {leftIcon}
           </View>
         ) : null}
@@ -90,10 +99,11 @@ export const Input: React.FC<InputProps> = ({
               borderWidth: 1,
               borderColor: error ? colors.danger : isFocused ? colors.primary : colors.line,
               borderRadius: radii.lg,
-              paddingHorizontal: leftIcon ? 44 : spacing.md,
+              paddingLeft: leftIcon ? 40 : spacing.md,
               paddingRight: hasRight ? 48 : spacing.md,
               paddingVertical: multiline ? spacing.md : 0,
               fontSize: typography.body,
+              lineHeight: multiline ? 20 : undefined,
               color: colors.ink,
               backgroundColor: disabled ? colors.surfaceMuted : colors.surface,
               textAlignVertical: multiline ? 'top' : 'center',
@@ -116,7 +126,15 @@ export const Input: React.FC<InputProps> = ({
         />
 
         {rightIcon ? (
-          <View style={{ position: 'absolute', right: spacing.xs, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              position: 'absolute',
+              right: spacing.xs,
+              alignItems: 'center',
+              justifyContent: 'center',
+              ...(multiline ? { top: spacing.md } : { top: 0, bottom: 0 }),
+            }}
+          >
             {rightIcon}
           </View>
         ) : null}
@@ -128,6 +146,8 @@ export const Input: React.FC<InputProps> = ({
             style={{
               position: 'absolute',
               right: spacing.xs,
+              top: multiline ? 0 : undefined,
+              bottom: multiline ? undefined : 0,
               width: touch.minimum,
               height: touch.minimum,
               alignItems: 'center',

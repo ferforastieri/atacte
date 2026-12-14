@@ -132,7 +132,7 @@ export default function ServerSetupScreen() {
               {showAccess ? (
                 <Input
                   label="Token do Cloudflare Access"
-                  placeholder="Cole as duas linhas do Service Token"
+                  placeholder="Service Token"
                   value={accessToken}
                   onChangeText={(value) => {
                     setAccessToken(value);
@@ -143,7 +143,7 @@ export default function ServerSetupScreen() {
                   numberOfLines={3}
                   autoCapitalize="none"
                   disabled={isLoading}
-                  helperText="Cole as duas linhas exatamente como o Cloudflare mostra."
+                  helperText="Cole as duas linhas: CF-Access-Client-Id e CF-Access-Client-Secret."
                   style={{ marginTop: spacing.lg }}
                   leftIcon={<Ionicons name="key-outline" size={19} color={colors.inkSubtle} />}
                 />
