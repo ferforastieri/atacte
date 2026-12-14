@@ -170,12 +170,7 @@ export default function BiometricLock({ children }: { children: ReactNode }) {
   const showLock = isAuthenticated && (ready ? enabled && locked : true);
   const strongScrim = Platform.OS === 'android' && Number(Platform.Version) < 31;
 
-  const prompt = !ready ? (
-    <View style={{ alignItems: 'center', gap: spacing.md }}>
-      <ActivityIndicator size="large" color={colors.primaryText} />
-      <Text style={{ fontSize: typography.body, color: colors.inkMuted }}>Verificando o bloqueio…</Text>
-    </View>
-  ) : promptPassword ? (
+  const prompt = promptPassword ? (
     <View
       style={{
         width: '100%',
@@ -219,23 +214,12 @@ export default function BiometricLock({ children }: { children: ReactNode }) {
       <Button title="Entrar novamente" variant="ghost" onPress={() => { void logout(); }} disabled={busy} />
     </View>
   ) : (
-    <View style={{ alignItems: 'center', width: '100%', maxWidth: 420, padding: spacing.xl, gap: spacing.md }}>
-      <IconTile size={72}>
-        <Ionicons name="finger-print-outline" size={32} color={colors.primarySoftText} />
-      </IconTile>
-      <Text style={{ marginTop: spacing.xs, fontSize: typography.headline, fontWeight: typography.weights.bold, color: colors.ink, textAlign: 'center' }}>
-        Atacte bloqueado
-      </Text>
-      <Text style={{ fontSize: typography.body, lineHeight: 20, color: colors.inkMuted, textAlign: 'center' }}>
-        Confirme sua biometria para voltar ao aplicativo.
-      </Text>
-      {busy ? (
-        <ActivityIndicator size="large" color={colors.primaryText} style={{ marginTop: spacing.sm }} />
-      ) : (
-        <Button title="Tentar biometria" variant="secondary" onPress={retryBiometric} />
-      )}
-      <Button title="Usar senha" variant="ghost" onPress={() => { setMessage(''); setPromptPassword(true); }} />
-    </View>
+    <ActivityIndicator
+      size="small"
+      color={colors.inkMuted}
+      style={{ opacity: 0.7 }}
+      accessibilityLabel="Aguardando biometria"
+    />
   );
 
   return (
