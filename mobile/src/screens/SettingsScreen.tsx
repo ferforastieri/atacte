@@ -34,7 +34,7 @@ import { radii, spacing, touch, typography } from '../theme/tokens';
 const SettingsScreen: React.FC = () => {
   const navigation = useNavigation();
   const { enabled, changeEnabled } = useBiometricLock();
-  const { isDark, colors, toggleTheme } = useTheme();
+  const { colors } = useTheme();
   const { user, refreshUser } = useAuth();
   const { showSuccess, showError } = useToast();
   const { serverUrl } = useServer();
@@ -276,7 +276,7 @@ const SettingsScreen: React.FC = () => {
   if (isProfileLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-        <Header title="Configurações" showBackButton onBack={handleBack} onThemeToggle={toggleTheme} />
+        <Header title="Configurações" showBackButton onBack={handleBack} showThemeToggle={false} />
         <SkeletonDetail showSecret={false} />
       </View>
     );
@@ -304,10 +304,10 @@ const SettingsScreen: React.FC = () => {
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <Header
         title="Configurações"
-        subtitle="Perfil, segurança e aparência"
+        subtitle="Perfil e segurança"
         showBackButton
         onBack={handleBack}
-        onThemeToggle={toggleTheme}
+        showThemeToggle={false}
         icon={<Ionicons name="settings-outline" size={22} color={colors.primarySoftText} />}
       />
 
@@ -418,7 +418,7 @@ const SettingsScreen: React.FC = () => {
             'finger-print-outline',
           )}
           <Text style={{ fontSize: typography.label, lineHeight: 17, color: colors.inkMuted }}>
-            Você também pode desbloquear com a senha da conta.
+            Ao abrir ou voltar ao aplicativo, a biometria aparece primeiro. Se ela falhar ou não estiver disponível, o aplicativo pede a senha da conta.
           </Text>
         </Card>
 
@@ -436,7 +436,7 @@ const SettingsScreen: React.FC = () => {
             </Text>,
             'shield-checkmark-outline',
           )}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
             <Button
               title="Testar"
               variant="secondary"
@@ -444,6 +444,7 @@ const SettingsScreen: React.FC = () => {
               onPress={handleTestAccess}
               loading={isAccessBusy}
               disabled={isAccessBusy || !hasAccessToken}
+              style={{ flex: 1 }}
             />
             <Button
               title={hasAccessToken ? 'Trocar token' : 'Configurar'}
@@ -451,31 +452,22 @@ const SettingsScreen: React.FC = () => {
               size="sm"
               onPress={openAccessModal}
               disabled={isAccessBusy}
+              style={{ flex: 1 }}
             />
-            {hasAccessToken ? (
-              <Button title="Remover" variant="ghost" size="sm" onPress={handleRemoveAccess} disabled={isAccessBusy} />
-            ) : null}
           </View>
+          {hasAccessToken ? (
+            <Button
+              title="Remover"
+              variant="ghost"
+              size="sm"
+              onPress={handleRemoveAccess}
+              disabled={isAccessBusy}
+              style={{ marginTop: spacing.sm }}
+            />
+          ) : null}
           <Text style={{ marginTop: spacing.sm, fontSize: typography.label, lineHeight: 17, color: colors.inkMuted }}>
             O token fica no cofre seguro do aparelho e só é enviado para este servidor.
           </Text>
-        </Card>
-
-        <Card style={{ marginBottom: spacing.lg }}>
-          <Text style={{ fontSize: typography.title, fontWeight: typography.weights.semibold, color: colors.ink, marginBottom: spacing.sm }}>
-            Aparência
-          </Text>
-          {settingRow(
-            'Modo Escuro',
-            'Alterna entre o tema claro e o escuro.',
-            <Switch
-              value={isDark}
-              onValueChange={toggleTheme}
-              trackColor={{ false: colors.lineStrong, true: colors.primary }}
-              thumbColor={colors.onPrimary}
-            />,
-            isDark ? 'moon-outline' : 'sunny-outline',
-          )}
         </Card>
 
         <Card>
@@ -550,7 +542,7 @@ const SettingsScreen: React.FC = () => {
         </Text>
         <Input
           label="Token do Cloudflare Access"
-          placeholder="Cole as duas linhas do Service Token"
+          placeholder="Service Token"
           value={accessTokenInput}
           onChangeText={(value) => {
             setAccessTokenInput(value);

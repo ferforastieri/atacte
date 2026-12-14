@@ -219,10 +219,17 @@ export default function ProfileScreen() {
           </View>
 
           <Button
-            title="Editar Perfil"
+            title="Configurações"
             onPress={() => navigation.navigate('Settings')}
             style={{ marginTop: spacing.lg }}
-            icon={<Ionicons name="create-outline" size={18} color={colors.onPrimary} />}
+            icon={<Ionicons name="settings-outline" size={18} color={colors.onPrimary} />}
+          />
+          <Button
+            title="Sair"
+            variant="danger"
+            onPress={() => setShowLogoutModal(true)}
+            style={{ marginTop: spacing.sm }}
+            icon={<Ionicons name="exit-outline" size={18} color={colors.onPrimary} />}
           />
         </Card>
 
@@ -261,14 +268,6 @@ export default function ProfileScreen() {
             </View>
           </Card>
         ) : null}
-
-        <Card>
-          <Text style={{ fontSize: typography.title, fontWeight: typography.weights.semibold, color: colors.ink, marginBottom: spacing.md }}>Ações</Text>
-          <View>
-            {actionRow('Configurações', 'settings-outline', () => navigation.navigate('Settings'))}
-            {actionRow('Sair', 'exit-outline', () => setShowLogoutModal(true), 'danger')}
-          </View>
-        </Card>
       </ScrollView>
 
       <Modal
